@@ -741,12 +741,12 @@
       row.push(L.num(e.discount) || '', r.covered ? `${r.coverLabel} (${r.covered})` : '', r.due, r.paid, r.balance, L.STATUS_LABEL[r.status], e.note || '');
       list.push(row);
     }
-    const pays = [['תאריך', 'שם', 'כיתה', 'סכום', 'אמצעי', 'הערה', 'קבלה']].concat(pr.payments.map((x) => {
+    const pays = [['תאריך עברי', 'תאריך', 'שם', 'כיתה', 'סכום', 'אמצעי', 'הערה', 'קבלה']].concat(pr.payments.map((x) => {
       const p = personById(x.personId) || {};
-      return [fmtDate(x.date), L.fullName(p), p.cls || '', L.num(x.amount), x.method || '', x.note || '', x.receiptNo || ''];
+      return [UI.hebDate(x.date), UI.fmtDateG(x.date), L.fullName(p), p.cls || '', L.num(x.amount), x.method || '', x.note || '', x.receiptNo || ''];
     }));
     const supName = (id) => (pr.suppliers.find((y) => y.id === id) || {}).name || '';
-    const exps = [['תאריך', 'הוצאה', 'ספק', 'סכום', 'אמצעי', 'הערה']].concat(pr.expenses.map((x) => [fmtDate(x.date), x.name, supName(x.supplierId), L.num(x.amount), x.method || '', x.note || '']));
+    const exps = [['תאריך עברי', 'תאריך', 'הוצאה', 'ספק', 'סכום', 'אמצעי', 'הערה']].concat(pr.expenses.map((x) => [UI.hebDate(x.date), UI.fmtDateG(x.date), x.name, supName(x.supplierId), L.num(x.amount), x.method || '', x.note || '']));
     const s = L.summary(pr, ppl);
     const fin = L.finalSummary(pr, s);
     const sum = [['נושא', 'סכום'], ['--- סיכום סופי ---', ''], ...finalRows(fin), ['סה"כ הכנסות', fin.income], ['הוצאות', fin.expenses], ['רווח נקי', fin.net], [], ['משתתפים', s.participants], ['סה"כ לתשלום', s.due], ['שולם', s.paid], ['נשאר לגבות', s.balance], ['הוצאות', s.expenses], ['מאזן עכשיו', s.net], ['מאזן צפוי', s.expectedNet], ['מזומן בקופה', s.cashOnHand], [], ['כיתה', 'משתתפים', 'לתשלום', 'שולם', 'יתרה']]

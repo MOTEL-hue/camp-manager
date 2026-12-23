@@ -120,10 +120,37 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
-  function fmtDate(iso) {
+  /* תאריך לועזי בלבד (לייצוא לאקסל, שם צריך עמודת תאריך נקייה) */
+  function fmtDateG(iso) {
     if (!iso) return '';
     const [y, m, d] = String(iso).slice(0, 10).split('-');
     return d && m && y ? `${d}/${m}/${y}` : iso;
+  }
+
+  /* התאריך העברי: "י״ג טבת תשפ״ז". האותיות מחושבות כאן כדי שייראו אותו דבר בכל מחשב. */
+  const HEB = (() => { try { return new Intl.DateTimeFormat('he-u-ca-hebrew-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return null; } })();
+  function gematria(n) {
+    const ones = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'], tens = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+    const hundreds = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'];
+    n %= 1000;
+    const rest = n % 100;
+    let s = hundreds[Math.floor(n / 100)] + (rest === 15 ? 'טו' : rest === 16 ? 'טז' : tens[Math.floor(rest / 10)] + ones[rest % 10]);
+    return s.length === 1 ? s + '׳' : s.slice(0, -1) + '״' + s.slice(-1);
+  }
+  function hebDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    if (!m || !HEB) return '';
+    try {
+      const p = {};
+      HEB.formatToParts(new Date(+m[1], +m[2] - 1, +m[3], 12)).forEach((x) => { p[x.type] = x.value; });
+      return p.day && p.month && p.year ? `${gematria(+p.day)} ${p.month} ${gematria(+p.year)}` : '';
+    } catch (e) { return ''; }
+  }
+
+  /* בכל תאריך בתוכנה: העברי קודם (העיקרי) והלועזי בסוגריים */
+  function fmtDate(iso) {
+    const g = fmtDateG(iso), h = hebDate(iso);
+    return h ? `${h} (${g})` : g;
   }
 
   function kpi(label, value, sub, cls) {
@@ -241,5 +268,29 @@
 
   const migrate = Logic.migrate;
 
-  window.UI = { el, clear, toast, modal, confirmBox, promptBox, field, select, today, fmtDate, kpi, pill, Store, migrate };
+  /* ליד כל שדה תאריך: התאריך העברי, מתעדכן כשמשנים (גם בשדות שנוספים אחר כך) */
+  function hebLabels(root) {
+    if (typeof document === 'undefined') return;
+    (root || document).querySelectorAll('input[type="date"]').forEach((input) => {
+      let label = input._heb;
+      if (!label || !label.isConnected) {
+        label = document.createElement('small');
+        label.className = 'heb-date';
+        label.style.cssText = 'display:block;font-weight:600';
+        input._heb = label;
+        input.insertAdjacentElement('afterend', label);
+        input.addEventListener('input', () => { label.textContent = hebDate(input.value); });
+        input.addEventListener('change', () => { label.textContent = hebDate(input.value); });
+      }
+      label.textContent = hebDate(input.value);
+    });
+  }
+  if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+    let timer = 0;
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => hebLabels(), 50); };
+    const start = () => { hebLabels(); new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  }
+
+  window.UI = { el, clear, toast, modal, confirmBox, promptBox, field, select, today, fmtDate, fmtDateG, hebDate, kpi, pill, Store, migrate };
 })();
